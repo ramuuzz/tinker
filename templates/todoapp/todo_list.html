@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> Todo List for the great</title>
+    <link rel="stylesheet" href="{% load static %}{% static 'css/style.css' %}">
+</head>
+<body>
+    <div class="container">
+        <h1> Todo List</h1>
+        <p class="subtitle">Todos automatically disappear after 1 minute!</p>
+        
+        <form method="post" class="todo-form">
+            {% csrf_token %}
+            <input type="text" name="title" placeholder="Add a new todo..." required>
+            <button type="submit">Add Todo</button>
+        </form>
+        
+        <div id="todo-container">
+            {% for todo in todos %}
+            <div class="todo-item" data-id="{{ todo.id }}" data-created="{{ todo.created_at|date:'c' }}">
+                <span class="todo-text">{{ todo.title }}</span>
+                <span class="timer"></span>
+                <button class="delete-btn" onclick="deleteTodo({{ todo.id }})">×</button>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <script>
+        let timers = {};
+        
+        function updateTimers() {
+            const todoItems = document.querySelectorAll('.todo-item');
+            
+            todoItems.forEach(item => {
+                const createdAt = new Date(item.dataset.created);
+                const now = new Date();
+                const elapsed = (now - createdAt) / 1000;
+                const remaining = Math.max(0, 60 - elapsed);
+                
+                const timerElement = item.querySelector('.timer');
+                if (remaining > 0) {
+                    timerElement.textContent = Math.ceil(remaining) + 's';
+                    
+                    // Add visual indication when time is running out
+                    if (remaining <= 10) {
+                        item.classList.add('expiring');
+                    }
+                } else {
+                    // Auto-remove expired items
+                    item.style.opacity = '0';
+                    setTimeout(() => {
+                        item.remove();
+                    }, 300);
+                }
+            });
+        }
+        
+        function deleteTodo(todoId) {
+            fetch(`/delete/${todoId}/`, {
+                method: 'DELETE',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken'),
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const todoItem = document.querySelector(`[data-id="${todoId}"]`);
+                    todoItem.style.opacity = '0';
+                    setTimeout(() => {
+                        todoItem.remove();
+                    }, 300);
+                }
+            });
+        }
+        
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+        
+        // Update timers every second
+        setInterval(updateTimers, 1000);
+        updateTimers(); // Initial call
+        
+        // Refresh the page every 30 seconds to clean up expired todos
+        setInterval(() => {
+            location.reload();
+        }, 30000);
+    </script>
+</body>
+</html>
